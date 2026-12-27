@@ -25,7 +25,8 @@ contract PSTAccount is IERC1271, IERC721Receiver {
 
     function supportsInterface(bytes4 interfaceId) external pure returns (bool) {
         return interfaceId == 0x01ffc9a7 || interfaceId == 0x6faff5f1 || interfaceId == 0x51945447
-            || interfaceId == type(IERC1271).interfaceId || interfaceId == type(IERC721Receiver).interfaceId;
+            || interfaceId == type(IERC1271).interfaceId || interfaceId == type(IERC721Receiver).interfaceId
+            || interfaceId == 0x4e2312e0;
     }
 
     function token() public view returns (uint256 chainId, address tokenContract, uint256 tokenId) {
@@ -87,8 +88,10 @@ contract PSTAccount is IERC1271, IERC721Receiver {
             assembly ("memory-safe") {
                 let sent := gas()
                 ok := staticcall(gas(), holder, add(data, 32), mload(data), 0, 32)
-                // A failed call that left under 1/63 of the gas ran out of it and decided nothing.
-                starved := and(iszero(ok), lt(gas(), div(sent, 63)))
+                // A failed call that used more than half of the gas may have run out of it, here or in a
+                // frame below the holder (a proxy, a module), and decided nothing. A wallet that refuses
+                // by reverting is answered INVALID once the caller sends twice what that revert costs.
+                starved := and(iszero(ok), lt(gas(), div(sent, 2)))
                 ok := and(ok, iszero(lt(returndatasize(), 32)))
                 result := mload(0)
             }
@@ -124,5 +127,20 @@ contract PSTAccount is IERC1271, IERC721Receiver {
     function onERC721Received(address, address, uint256, bytes calldata) external view returns (bytes4) {
         if (owner() == address(0)) revert NoControl();
         return IERC721Receiver.onERC721Received.selector;
+    }
+
+    /// @notice ERC-1155 has no unchecked transfer, so the hooks decide whether the account can hold one.
+    function onERC1155Received(address, address, uint256, uint256, bytes calldata) external view returns (bytes4) {
+        if (owner() == address(0)) revert NoControl();
+        return this.onERC1155Received.selector;
+    }
+
+    function onERC1155BatchReceived(address, address, uint256[] calldata, uint256[] calldata, bytes calldata)
+        external
+        view
+        returns (bytes4)
+    {
+        if (owner() == address(0)) revert NoControl();
+        return this.onERC1155BatchReceived.selector;
     }
 }

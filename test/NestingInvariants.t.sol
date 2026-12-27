@@ -15,7 +15,10 @@ contract NestingHandler is Test {
     uint256 public minted;
     uint256 public nested;
     uint256 public refused;
+    uint256 public exits;
+    uint256 public heldBack;
     mapping(uint256 => address) public holder;
+    mapping(uint256 => bool) public exited;
 
     constructor(PSTRegistry r, address[2] memory users_) {
         registry = r;
@@ -37,6 +40,7 @@ contract NestingHandler is Test {
     /// @dev `target` ranges past the minted tiles, so some recipients are not listed yet.
     function nest(uint256 seed, uint256 target, uint8 slot) external {
         uint256 id = seed % minted + 1;
+        if (exited[id]) return;
         target = bound(target, 1, MAX_TILES);
         address recipient = registry.account(target, bytes32(uint256(slot % 8)));
         address from = holder[id];
@@ -54,11 +58,32 @@ contract NestingHandler is Test {
 
     function rescue(uint256 seed, uint256 who) external {
         uint256 id = seed % minted + 1;
+        if (exited[id]) return;
         address from = holder[id];
         address to = users[who % 2];
         vm.prank(from);
         registry.transferFrom(from, to, id);
         holder[id] = to;
+    }
+
+    /// @dev A tile may exit only while none of its eight accounts holds a live tile.
+    function exit(uint256 seed) external {
+        uint256 id = seed % minted + 1;
+        if (exited[id]) return;
+        bool holdsATile;
+        for (uint256 other = 1; other <= minted; ++other) {
+            if (!exited[other] && registry.tileOfAccount(holder[other]) == id) holdsATile = true;
+        }
+        vm.prank(holder[id]);
+        if (holdsATile) {
+            vm.expectRevert(PSTRegistry.AccountHoldsTile.selector);
+            registry.exit(id);
+            ++heldBack;
+            return;
+        }
+        registry.exit(id);
+        exited[id] = true;
+        ++exits;
     }
 
     /// @dev An account address may not mint, whether its tile exists or is the very tile being minted.
@@ -86,17 +111,23 @@ contract NestingInvariantsTest is Fixture {
 
     /// From any tile, following "held by the account of tile n" must end at an ordinary holder or at an
     /// account of a tile nobody has minted. It may never come back round, which would lock every tile on
-    /// the way. A walk longer than the number of tiles is a loop.
+    /// the way. A walk longer than the number of tiles is a loop. Nor may it pass through a tile that
+    /// exited: that account has no controller left, so the tile inside could never move again.
     /// forge-config: default.invariant.runs = 256
     function invariant_noChainOfTilesClosesIntoALoop() public view {
         uint256 minted = handler.minted();
         assertEq(registry.totalMinted(), minted);
         for (uint256 id = 1; id <= minted; ++id) {
+            if (handler.exited(id)) {
+                assertTrue(registry.controlUnavailable(id));
+                continue;
+            }
             assertEq(registry.ownerOf(id), handler.holder(id));
             uint256 at = id;
             uint256 steps;
             while (at != 0) {
                 assertLe(++steps, minted, "tiles hold each other in a loop");
+                assertFalse(handler.exited(at), "a live tile sits in an account that exit disabled");
                 at = registry.tileOfAccount(registry.ownerOf(at));
             }
         }

@@ -59,6 +59,7 @@ contract PSTRegistry is ERC721, IPSTControl {
     error Unchanged();
     error NothingToWithdraw();
     error PaymentFailed();
+    error AccountHoldsTile();
 
     event TileLaid(uint256 indexed tokenId, uint8 tileFamily, uint256 layingOrder, bytes32 geometryHash);
     event Collapsed(
@@ -262,6 +263,13 @@ contract PSTRegistry is ERC721, IPSTControl {
     }
 
     function burn(uint256 tokenId) public onlyHolder(tokenId) {
+        // A tile held by one of this tile's accounts can only leave through that account, and exit
+        // disables it for good. Nothing can enter these accounts after this tile was minted.
+        for (uint256 i; i < ACCOUNT_SLOTS; ++i) {
+            if (balanceOf(TokenBound.predict(accountImplementation, bytes32(i), tokenId)) != 0) {
+                revert AccountHoldsTile();
+            }
+        }
         _burn(tokenId);
     }
 

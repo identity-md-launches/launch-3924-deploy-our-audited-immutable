@@ -5,15 +5,16 @@ import {Rehearse, PSTRegistry, PSTAccount} from "../script/Rehearse.s.sol";
 import {Test} from "forge-std/Test.sol";
 
 contract DeploymentTest is Test {
-    /// @dev Compiled independently from 2a76137807897ae00332a0afd594192c536edde9.
+    /// @dev This revision's build. It is the release 2a76137807897ae00332a0afd594192c536edde9 plus the
+    /// three changes listed in REVIEW.md, so these are no longer the hashes of that release.
     /// The registry's address argument is appended by the factory after this code.
     function testCreationCodeMatchesPinnedBuild() public pure {
         assertEq(
-            keccak256(type(PSTAccount).creationCode), 0x0d87d3f2982c3acd8781c2d0a88c4fce3cab577d1bd8cf0a448a0ecbf7713e30
+            keccak256(type(PSTAccount).creationCode), 0xb32f7f4bfc060680a83109316843e15ac139a16e9384c3e0defe4a5a82f884f0
         );
         assertEq(
             keccak256(type(PSTRegistry).creationCode),
-            0x0b92566b86be48d6a232434ed1e84c602155d611471bab746cb3e64ee9ee7eca
+            0xb47ad0a0b4500064f66aae4a36e4978b98009e5d0b6d08954e78ccdb750ece6f
         );
     }
 
