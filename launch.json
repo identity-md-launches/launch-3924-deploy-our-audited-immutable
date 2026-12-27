@@ -1,0 +1,14 @@
+{
+  "kind": "evm_contracts",
+  "contracts": [
+    {
+      "contract": "PSTAccount",
+      "constructorArgs": []
+    },
+    {
+      "contract": "PSTRegistry",
+      "constructorArgs": ["$contract:PSTAccount"]
+    }
+  ],
+  "notes": "PSTRegistry uses PSTAccount as its immutable token-bound account implementation on Ethereum mainnet. The Personal Superposition Token (PST) collection is capped at 10,000 tiles. Each 0.005 ETH mint fee is credited for withdrawal by the fixed treasury at 0x293a101C65A367263141E0F354f1c6fCD190CEf3. ERC-2981 royalties are fixed at 200 basis points for the same treasury."
+}
